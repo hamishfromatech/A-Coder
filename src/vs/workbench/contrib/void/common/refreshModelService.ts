@@ -52,6 +52,7 @@ const refreshBasedOn: { [k in RefreshableProviderName]: (keyof SettingsOfProvide
 	llamaCpp: ['_didFillInProviderSettings', 'endpoint'],
 	aCoder: ['_didFillInProviderSettings', 'apiKey'],
 	openAdapter: ['_didFillInProviderSettings', 'apiKey'],
+	orcaRouter: ['_didFillInProviderSettings', 'apiKey'],
 	// openAICompatible: ['_didFillInProviderSettings', 'endpoint', 'apiKey'],
 }
 const REFRESH_INTERVAL = 5_000
@@ -166,6 +167,7 @@ export class RefreshModelService extends Disposable implements IRefreshModelServ
 		llamaCpp: { state: 'init', timeoutId: null },
 		aCoder: { state: 'init', timeoutId: null },
 		openAdapter: { state: 'init', timeoutId: null },
+		orcaRouter: { state: 'init', timeoutId: null },
 	}
 
 
@@ -192,7 +194,18 @@ export class RefreshModelService extends Disposable implements IRefreshModelServ
 				// set the models to the detected models
 				this.voidSettingsService.setAutodetectedModels(
 					providerName,
-					models.map(model => {
+					models.filter(model => {
+						// orcaRouter: /v1/models includes non-chat models (embeddings, image,
+						// video). Only exclude a model when the server positively marks it as
+						// lacking an openai* chat endpoint; unknown/absent types are kept.
+						if (providerName === 'orcaRouter') {
+							const endpointTypes = (model as OpenaiCompatibleModelResponse).supported_endpoint_types
+							if (Array.isArray(endpointTypes) && endpointTypes.length > 0 && !endpointTypes.some(t => t.startsWith('openai')))
+								return false
+							return true
+						}
+						return true
+					}).map(model => {
 						if (providerName === 'ollama') return (model as OllamaModelResponse).name;
 						else if (providerName === 'ollamaCloud') return (model as OpenaiCompatibleModelResponse).id;
 						else if (providerName === 'vLLM') return (model as OpenaiCompatibleModelResponse).id;
@@ -200,6 +213,7 @@ export class RefreshModelService extends Disposable implements IRefreshModelServ
 						else if (providerName === 'llamaCpp') return (model as OpenaiCompatibleModelResponse).id;
 						else if (providerName === 'aCoder') return (model as OpenaiCompatibleModelResponse).id;
 						else if (providerName === 'openAdapter') return (model as OpenaiCompatibleModelResponse).id;
+						else if (providerName === 'orcaRouter') return (model as OpenaiCompatibleModelResponse).id;
 						else throw new Error(`refreshMode fn: unknown provider ${providerName}`);
 					}),
 					{ enableProviderOnSuccess: options.enableProviderOnSuccess, hideRefresh: options.doNotFire }
@@ -211,7 +225,16 @@ export class RefreshModelService extends Disposable implements IRefreshModelServ
 				// - lmStudio: /api/v0/models -> merged into OpenAI model meta.n_ctx
 				// - ollamaCloud: /api/show -> model_info.<arch>.context_length (merged into meta.n_ctx)
 				// - ollama: /api/tags -> models[].details.context_length
-				if (providerName === 'llamaCpp' || providerName === 'lmStudio' || providerName === 'ollamaCloud') {
+				// - orcaRouter: /v1/models -> data[].context_length (server capability metadata)
+				if (providerName === 'orcaRouter') {
+					for (const model of models as OpenaiCompatibleModelResponse[]) {
+						const ctx = model.context_length;
+						if (typeof ctx === 'number' && ctx > 0) {
+							this.tokenCountingService.setDynamicContextWindow(model.id, ctx);
+						}
+					}
+				}
+				else if (providerName === 'llamaCpp' || providerName === 'lmStudio' || providerName === 'ollamaCloud') {
 					for (const model of models as OpenaiCompatibleModelResponse[]) {
 						const nCtx = model.meta?.n_ctx;
 						if (typeof nCtx === 'number' && nCtx > 0) {

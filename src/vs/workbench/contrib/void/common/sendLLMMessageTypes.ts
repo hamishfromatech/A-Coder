@@ -232,6 +232,12 @@ export type OpenaiCompatibleModelResponse = {
 	owned_by: string;
 	// llama.cpp exposes n_ctx in the model metadata so we can autodetect context window.
 	meta?: { n_ctx?: number };
+	// orcaRouter adds optional capability metadata (present only when populated upstream):
+	// chat-capable endpoint list (e.g. ['openai','openai-response']), max context window, and
+	// per-response output token cap.
+	supported_endpoint_types?: string[] | null;
+	context_length?: number | null;
+	max_completion_tokens?: number | null;
 }
 
 

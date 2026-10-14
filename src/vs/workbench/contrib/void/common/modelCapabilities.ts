@@ -34,6 +34,9 @@ export const defaultProviderSettings = {
 	openRouter: {
 		apiKey: '',
 	},
+	orcaRouter: {
+		apiKey: '',
+	},
 	openAICompatible: {
 		endpoint: '',
 		apiKey: '',
@@ -152,6 +155,7 @@ export const defaultModelsOfProvider = {
 		// 'google/gemini-2.0-pro-exp-02-05:free',
 		// 'google/gemini-2.0-flash-exp:free',
 	],
+	orcaRouter: [], // autodetected from /v1/models (router catalog, provider-prefixed ids like 'openai/gpt-4.1')
 	groq: [ // https://console.groq.com/docs/models
 		'qwen-qwq-32b',
 		'llama-3.3-70b-versatile',
@@ -2070,6 +2074,41 @@ const openAdapterSettings: VoidStaticProviderInfo = {
 	},
 }
 
+// OrcaRouter provider - OpenAI-compatible router at https://api.orcarouter.ai/v1
+const orcaRouterSettings: VoidStaticProviderInfo = {
+	modelOptions: {
+		// Models are fetched dynamically from /v1/models
+	},
+	modelOptionsFallback: (modelName) => {
+		// Use the extensive fallback for unknown models (router ids look like
+		// 'anthropic/claude-x' / 'deepseek/deepseek-x', which the substring fallback matches)
+		const res = extensiveModelOptionsFallback(modelName)
+		if (res) {
+			res.specialToolFormat = 'openai-style'
+
+			// OrcaRouter's unified reasoning control syntax is OpenAI-shaped reasoning_effort
+			// (low/medium/high), translated upstream. Always pin reasoning models to an effort
+			// slider — replacing native budget sliders (e.g. Anthropic thinking budgets), which
+			// the generic OpenAI-compat mapping would otherwise send as max_completion_tokens
+			// and silently cap output tokens.
+			// https://docs.orcarouter.ai/advanced/reasoning
+			if (res.reasoningCapabilities && res.reasoningCapabilities.supportsReasoning) {
+				res.reasoningCapabilities = {
+					...res.reasoningCapabilities,
+					reasoningSlider: { type: 'effort_slider', values: ['low', 'medium', 'high'], default: 'medium' }
+				}
+			}
+		}
+		return res
+	},
+	providerReasoningIOSettings: {
+		// OrcaRouter accepts OpenAI-shaped reasoning_effort (low/medium/high) and translates it
+		// to the upstream's native shape; reasoning output surfaces as reasoning_content in deltas.
+		input: { includeInPayload: openAICompatIncludeInPayloadReasoning },
+		output: { nameOfFieldInDelta: 'reasoning_content' },
+	},
+}
+
 // llama.cpp provider - Local inference with OpenAI-compatible API
 const llamaCppSettings: VoidStaticProviderInfo = {
 	modelOptions: {
@@ -2121,6 +2160,7 @@ const modelSettingsOfProvider: { [providerName in ProviderName]: VoidStaticProvi
 	awsBedrock: awsBedrockSettings,
 	aCoder: aCoderSettings,
 	openAdapter: openAdapterSettings,
+	orcaRouter: orcaRouterSettings,
 	llamaCpp: llamaCppSettings,
 } as const
 

@@ -337,6 +337,14 @@ const newOpenAICompatibleSDK = async ({ settingsOfProvider, providerName, includ
 			...commonPayloadOpts
 		})
 	}
+	else if (providerName === 'orcaRouter') {
+		const thisConfig = settingsOfProvider[providerName]
+		return new OpenAI({
+			baseURL: 'https://api.orcarouter.ai/v1',
+			apiKey: thisConfig.apiKey,
+			...commonPayloadOpts
+		})
+	}
 	else if (providerName === 'llamaCpp') {
 		const thisConfig = settingsOfProvider[providerName]
 		return new OpenAI({
@@ -704,7 +712,7 @@ const clampMaxTokensToContext = (contextWindow: number, maxTokens: number, estim
 // Providers whose OpenAI-compatible endpoint accepts `max_tokens`. googleVertex /
 // microsoftAzure / awsBedrock are excluded (deployment names are opaque, so newer-model
 // detection isn't possible there). `openAI` is handled separately (max_completion_tokens).
-const OPENAI_COMPAT_MAX_TOKENS_PROVIDERS: ProviderName[] = ['openRouter', 'ollama', 'ollamaCloud', 'vLLM', 'lmStudio', 'deepseek', 'groq', 'mistral', 'aCoder', 'openAICompatible', 'liteLLM', 'xAI']
+const OPENAI_COMPAT_MAX_TOKENS_PROVIDERS: ProviderName[] = ['openRouter', 'orcaRouter', 'ollama', 'ollamaCloud', 'vLLM', 'lmStudio', 'deepseek', 'groq', 'mistral', 'aCoder', 'openAICompatible', 'liteLLM', 'xAI']
 // newer OpenAI models (o-series) require max_completion_tokens instead of max_tokens; the
 // OpenAI branch below always sends max_completion_tokens, which all Chat Completions models accept
 const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onError, settingsOfProvider, globalSettings, modelSelectionOptions, modelName: modelName_, _setAborter, providerName, chatMode, separateSystemMessage, overridesOfModel, mcpTools, acpTools, composioTools, allowedTools, allowExternalTools }: SendChatParams_Internal) => {
@@ -2157,6 +2165,11 @@ export const sendLLMMessageToProviderImplementation = {
 		list: (params) => _openaiCompatibleList(params),
 	},
 	openAdapter: {
+		sendChat: (params) => _sendOpenAICompatibleChat(params),
+		sendFIM: null,
+		list: (params) => _openaiCompatibleList(params),
+	},
+	orcaRouter: {
 		sendChat: (params) => _sendOpenAICompatibleChat(params),
 		sendFIM: null,
 		list: (params) => _openaiCompatibleList(params),

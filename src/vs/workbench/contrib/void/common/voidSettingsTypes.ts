@@ -71,6 +71,9 @@ export const displayInfoOfProviderName = (providerName: ProviderName): DisplayIn
 	else if (providerName === 'openRouter') {
 		return { title: 'OpenRouter', }
 	}
+	else if (providerName === 'orcaRouter') {
+		return { title: 'OrcaRouter', desc: 'OpenAI-compatible multi-provider router' }
+	}
 	else if (providerName === 'ollama') {
 		return { title: 'Ollama', }
 	}
@@ -129,6 +132,7 @@ export const subTextMdOfProviderName = (providerName: ProviderName): string => {
 	if (providerName === 'openAI') return 'Get your key → [OpenAI Platform](https://platform.openai.com/api-keys).'
 	if (providerName === 'deepseek') return 'Get your key → [DeepSeek](https://platform.deepseek.com/api_keys).'
 	if (providerName === 'openRouter') return 'Get your key → [OpenRouter](https://openrouter.ai/settings/keys). See [rate limits](https://openrouter.ai/docs/api-reference/limits).'
+	if (providerName === 'orcaRouter') return 'Get your key → [OrcaRouter Console](https://www.orcarouter.ai/console). One OpenAI-compatible API for OpenAI, Anthropic, Gemini, Grok, DeepSeek, Qwen, Kimi and more. Models are fetched automatically.'
 	if (providerName === 'gemini') return 'Get your key → [Google AI Studio](https://aistudio.google.com/apikey). See [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits#current-rate-limits).'
 	if (providerName === 'groq') return 'Get your key → [Groq Console](https://console.groq.com/keys).'
 	if (providerName === 'xAI') return 'Get your key → [xAI Console](https://console.x.ai).'
@@ -169,6 +173,7 @@ export const displayInfoOfSettingName = (providerName: ProviderName, settingName
 				providerName === 'openAI' ? 'sk-proj-key...' :
 					providerName === 'deepseek' ? 'sk-key...' :
 						providerName === 'openRouter' ? 'sk-or-key...' : // sk-or-v1-key
+							providerName === 'orcaRouter' ? 'sk-orca-key...' :
 							providerName === 'gemini' ? 'AIzaSy...' :
 								providerName === 'groq' ? 'gsk_key...' :
 							providerName === 'openAICompatible' ? 'sk-key...' :
@@ -344,6 +349,12 @@ export const defaultSettingsOfProvider: SettingsOfProvider = {
 		...modelInfoOfDefaultModelNames(defaultModelsOfProvider.openRouter),
 		_didFillInProviderSettings: undefined,
 	},
+	orcaRouter: { // aggregator (serves models from multiple providers)
+		...defaultCustomSettings,
+		...defaultProviderSettings.orcaRouter,
+		...modelInfoOfDefaultModelNames(defaultModelsOfProvider.orcaRouter),
+		_didFillInProviderSettings: undefined,
+	},
 	openAICompatible: { // aggregator (serves models from multiple providers)
 		...defaultCustomSettings,
 		...defaultProviderSettings.openAICompatible,
@@ -444,8 +455,8 @@ export const displayInfoOfFeatureName = (featureName: FeatureName) => {
 
 
 // the models of these can be refreshed (in theory all can, but not all should)
-export const refreshableProviderNames = [...localProviderNames, 'aCoder', 'openAdapter'] as const
-export type RefreshableProviderName = 'ollama' | 'ollamaCloud' | 'vLLM' | 'lmStudio' | 'llamaCpp' | 'aCoder' | 'openAdapter'
+export const refreshableProviderNames = [...localProviderNames, 'aCoder', 'openAdapter', 'orcaRouter'] as const
+export type RefreshableProviderName = 'ollama' | 'ollamaCloud' | 'vLLM' | 'lmStudio' | 'llamaCpp' | 'aCoder' | 'openAdapter' | 'orcaRouter'
 
 // models that come with download buttons
 export const hasDownloadButtonsOnModelsProviderNames = ['ollama'] as const satisfies ProviderName[]

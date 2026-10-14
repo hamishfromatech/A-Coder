@@ -5,6 +5,8 @@
 
 import assert from 'assert';
 import {
+	defaultModelsOfProvider,
+	defaultProviderSettings,
 	getModelCapabilities,
 	getMaxOutputTokens,
 	getReservedOutputTokenSpace,
@@ -17,7 +19,7 @@ import type { OverridesOfModel } from '../../common/voidSettingsTypes.js';
 const catalog: GeneratedModelCatalog = generatedModelCatalog;
 
 const emptyOverridesOfModel = Object.fromEntries(
-	['anthropic', 'openAI', 'deepseek', 'ollama', 'ollamaCloud', 'vLLM', 'openRouter', 'openAICompatible', 'gemini', 'groq', 'xAI', 'mistral', 'lmStudio', 'liteLLM', 'googleVertex', 'microsoftAzure', 'awsBedrock', 'aCoder', 'openAdapter', 'llamaCpp'].map(p => [p, {}])
+	['anthropic', 'openAI', 'deepseek', 'ollama', 'ollamaCloud', 'vLLM', 'openRouter', 'orcaRouter', 'openAICompatible', 'gemini', 'groq', 'xAI', 'mistral', 'lmStudio', 'liteLLM', 'googleVertex', 'microsoftAzure', 'awsBedrock', 'aCoder', 'openAdapter', 'llamaCpp'].map(p => [p, {}])
 ) as OverridesOfModel;
 
 suite('modelCapabilities - context window / max output tokens', () => {
@@ -93,6 +95,40 @@ suite('modelCapabilities - context window / max output tokens', () => {
 		assert.strictEqual(caps.contextWindow, 256_768);
 		// unknown models fall back to the reserved-space default (16384) as their output cap
 		assert.strictEqual(getMaxOutputTokens('openAICompatible', 'totally-made-up-model-xyz', { isReasoningEnabled: false, overridesOfModel: emptyOverridesOfModel }), 16_384);
+	});
+
+});
+
+suite('orcaRouter provider', () => {
+
+	test('provider settings + autodetected-only model list', () => {
+		assert.deepStrictEqual(defaultProviderSettings.orcaRouter, { apiKey: '' });
+		assert.deepStrictEqual(defaultModelsOfProvider.orcaRouter, []); // models come from GET /v1/models
+	});
+
+	test('recognizes provider-prefixed router ids via the extensive fallback', () => {
+		const caps = getModelCapabilities('orcaRouter', 'anthropic/claude-3-5-sonnet', emptyOverridesOfModel);
+		assert.strictEqual(caps.isUnrecognizedModel, false);
+		assert.strictEqual(caps.supportsSystemMessage, 'system-role');
+		// openai-style tools are pinned for all orcaRouter models
+		assert.strictEqual(caps.specialToolFormat, 'openai-style');
+	});
+
+	test('reasoning models are pinned to the OpenAI-shaped effort slider', () => {
+		// claude-3-7 carries a native budget_slider in the anthropic table; orcaRouter
+		// must replace it with reasoning_effort so payloads never send max_completion_tokens
+		const caps = getModelCapabilities('orcaRouter', 'anthropic/claude-3-7-sonnet', emptyOverridesOfModel);
+		assert.ok(caps.reasoningCapabilities);
+		const reasoningSlider = caps.reasoningCapabilities.reasoningSlider;
+		assert.ok(reasoningSlider);
+		assert.strictEqual(reasoningSlider.type, 'effort_slider');
+		assert.strictEqual(reasoningSlider.default, 'medium');
+	});
+
+	test('non-reasoning models stay non-reasoning', () => {
+		const caps = getModelCapabilities('orcaRouter', 'openai/gpt-4.1', emptyOverridesOfModel);
+		assert.strictEqual(caps.isUnrecognizedModel, false);
+		assert.strictEqual(caps.reasoningCapabilities, false);
 	});
 
 });
